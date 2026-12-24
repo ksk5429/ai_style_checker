@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (2026-12-25)
+
+### Fixed
+- `python -m ai_style_checker` now works from the parent folder, as the README and sentence_evolver use it
+- Issue `context` is the whole sentence with the match (ai_patterns, claims, hedging), not the first 100 characters of the line, so sentence_evolver rewrites real sentences; "et al.", "Fig." and similar abbreviations do not end a sentence
+
+### Changed
+- CI: actions/checkout@v7, actions/setup-python@v7, Python 3.11 to 3.14
+- README: status block, today's sample scores, what the score can and cannot show; unverifiable seven-manuscript table removed
+- 17 tests
+
 ## 2026.04.2 (2026-04-17)
 
 ### Added

@@ -1,23 +1,28 @@
 # AI Style Checker
 
+> **Status, 25 December 2026:** paused since April 2026; the tool runs as described. Today the 17 tests pass, `python cli.py` and `python -m ai_style_checker` work, and the two samples score 78.8 (AI sample) and 15.6 (human sample). The score is a rule-based style score, not proof of who or what wrote a text.
+> Checked by an AI agent on Windows with Python 3.11, 3.12, 3.13 and 3.14; not checked by a person.
+
 Detect AI-generated writing patterns in academic manuscripts. 12 modular checkers including statistical analysis, personal writing fingerprinting, and sentence-opener diversity scoring.
 
 ## What It Detects
 
-| Checker | What It Finds | Signal Strength |
+| Checker | What It Finds | Max points in score |
 |---------|---------------|-----------------|
-| **sentence_openers** | Monotonous sentence starters (The/This/It domination) | Strongest |
-| **burstiness** | Uniform sentence lengths (CV < 0.35) | Strong |
-| **entropy** | Uniform paragraph information density | Strong |
-| **ai_patterns** | Filler phrases, flowery verbs, promotional language | Strong |
-| **vocabulary** | Low vocabulary diversity, uniform TTR across sections | Moderate |
-| **fingerprint** | Deviation from author's personal writing style | Moderate |
-| **hedging** | Stacked hedges, epistemic overload | Moderate |
-| **repetition** | Repeated n-grams, conclusion restating introduction | Moderate |
-| **claims** | Unsupported quantitative claims, vague attributions | Moderate |
-| **structure** | Undefined acronyms, citation density, paragraph length | Structural |
-| **passive_voice** | Excessive passive voice ratio (> 40%) | Weak |
-| **readability** | Suspiciously uniform readability across sections | Weak |
+| **sentence_openers** | Monotonous sentence starters (The/This/It domination) | 15 |
+| **burstiness** | Uniform sentence lengths (CV < 0.35) | 20 |
+| **entropy** | Uniform paragraph information density | 15 |
+| **ai_patterns** | Filler phrases, flowery verbs, promotional language | 25 |
+| **vocabulary** | Low vocabulary diversity, uniform TTR across sections | 15 |
+| **fingerprint** | Deviation from author's personal writing style | 0 (issues only) |
+| **hedging** | Stacked hedges, epistemic overload | 15 |
+| **repetition** | Repeated n-grams, conclusion restating introduction | 10 |
+| **claims** | Unsupported quantitative claims, vague attributions | 10 |
+| **structure** | Undefined acronyms, citation density, paragraph length | 10 |
+| **passive_voice** | Excessive passive voice ratio (flags > 40%; > 50% adds points) | 5 |
+| **readability** | Suspiciously uniform readability across sections | 0 (metrics only) |
+
+The points come from `compute_ai_score()` in `report.py`; the total is capped at 100.
 
 ## Quick Start
 
@@ -55,11 +60,13 @@ python -m checkers.fingerprint --build \
 python cli.py new_manuscript.qmd
 ```
 
-The fingerprint uses 14 stylometric features + sentence-transformers embedding centroid (389-dimensional). Paragraphs that deviate from your personal style are flagged -- whether AI-written or just inconsistent.
+The fingerprint uses 14 stylometric features + sentence-transformers embedding centroid (384-dimensional). Paragraphs that deviate from your personal style are flagged -- whether AI-written or just inconsistent. Without `sentence-transformers` only the 14 features are compared.
+
+The `fingerprint.json` in this repository was built from the author's own papers (4 files, 389 paragraphs), so by default every text is compared with the author's style. The fingerprint adds no points to the score. On 25 December 2026 both samples matched it closely (style similarity 0.99 for the AI sample, 0.98 for the human sample), so it did not tell them apart.
 
 ## AI Likelihood Score
 
-Composite score (0-100) combining weighted signals from all 12 checkers:
+Composite score (0-100) combining weighted signals from 10 of the 12 checkers (fingerprint and readability report but add no points):
 
 | Score | Interpretation |
 |-------|----------------|
@@ -69,19 +76,18 @@ Composite score (0-100) combining weighted signals from all 12 checkers:
 | 60-80 | Strong AI signals detected |
 | 80-100 | Very likely AI-generated |
 
-## Real-World Validation
+**What the score can and cannot show.** It counts style patterns with fixed rules and thresholds: filler phrases, uniform sentence lengths, uniform paragraphs, vague attributions and so on. A high score means the text has many of these patterns and deserves a careful human read. It is not proof that a text was written by an AI, and a low score is not proof that a person wrote it: careful human writers can score high, and edited AI text can score low. The thresholds were set by hand and have not been calibrated on a labelled corpus.
 
-Tested on 7 academic manuscripts (geotechnical engineering, 5,000-13,000 words each):
+## Samples, measured 25 December 2026
 
-| Paper | Score | Sentence Openers | Burstiness CV | Verdict |
-|-------|-------|-------------------|---------------|---------|
-| J3 | 16.2 | 50% noun-phrase | 0.848 | Human-written |
-| J2 | 20.6 | 52% noun-phrase | 0.536 | Human-written |
-| V1 | 25.8 | 57% noun-phrase | -- | Mostly human |
-| Op3 | 25.5 | 59% noun-phrase | 0.680 | Mostly human |
-| AI sample | 58.8 | -- | 0.193 | Mixed signals |
+`python cli.py sample/<file>.md` with all 12 checkers, without `sentence-transformers`:
 
-Key finding: the strongest discriminator is **sentence-opener diversity** -- AI text starts 55%+ of sentences with "The/This/It", while human academic writing typically stays at 40-50%.
+| Sample | Words | Score | Label | Points from | Burstiness CV | Noun-phrase openers |
+|--------|-------|-------|-------|-------------|---------------|---------------------|
+| `ai_generated.md` | 691 | 78.8 | Strong AI signals detected | ai_patterns 25, burstiness 20, entropy 15, claims 10, structure 5, hedging 2.2, repetition 1.7 | 0.193 | 28% |
+| `human_written.md` | 649 | 15.6 | Very likely human-written | structure 5.5, burstiness 5, ai_patterns 4.6, hedging 0.4 | 0.470 | 26% |
+
+On these two texts the filler patterns, sentence-length uniformity and paragraph uniformity separate the samples; sentence openers add no points to either. Two texts are an illustration, not a validation. An earlier version of this README reported scores for seven manuscripts and named sentence-opener diversity as the strongest discriminator; those manuscripts are not in this repository, so the claim could not be checked and was removed.
 
 ## Architecture
 
@@ -92,7 +98,7 @@ ai_style_checker/
 ├── fingerprint.json            # Author's personal writing fingerprint
 ├── checkers/                   # 12 modular detectors
 │   ├── base.py                 # Issue/CheckerResult dataclasses, Checker protocol
-│   ├── sentence_openers.py     # POS-tag opener classification + Shannon entropy
+│   ├── sentence_openers.py     # Word-list opener classification + Shannon entropy
 │   ├── entropy.py              # Paragraph-level information density variance
 │   ├── fingerprint.py          # Personal writing style comparison
 │   ├── ai_patterns.py          # 15+ regex pattern banks (capped density)
@@ -105,10 +111,10 @@ ai_style_checker/
 │   ├── repetition.py           # N-gram repetition, intro/conclusion similarity
 │   └── claims.py               # Unsupported claims, vague attributions
 ├── tests/
-│   └── test_checkers.py        # 14 tests
+│   └── test_checkers.py        # 17 tests
 ├── sample/
-│   ├── ai_generated.md         # AI-written sample (scores ~59)
-│   └── human_written.md        # Human-written sample (scores ~10)
+│   ├── ai_generated.md         # AI-style sample (scored 78.8 on 25 Dec 2026)
+│   └── human_written.md        # Human-style sample (scored 15.6 on 25 Dec 2026)
 └── pyproject.toml
 ```
 
@@ -126,14 +132,14 @@ ai_style_checker/
 
 ## Roadmap
 
-- [x] Sentence-opener diversity (POS classification, Shannon entropy)
+- [x] Sentence-opener diversity (word-list opener classification, Shannon entropy)
 - [x] Paragraph entropy variance
 - [x] Personal writing fingerprint (sentence-transformers)
-- [x] A/B scoring integration with sentence_evolver
+- [x] A/B scoring in sentence_evolver (its own heuristic check; it does not call this checker)
 - [ ] GPT-2 perplexity scoring for deep detection
 - [ ] Binoculars integration (zero-shot, model-based)
 - [ ] DOCX input support (via python-docx)
-- [ ] GitHub Actions workflow for automated checking
+- [x] GitHub Actions workflow for automated checking (tests and both samples on every push)
 
 ## Ecosystem
 
