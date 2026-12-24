@@ -18,7 +18,11 @@ class Severity(Enum):
 
 @dataclass(frozen=True)
 class Issue:
-    """A single flagged issue in the manuscript."""
+    """A single flagged issue in the manuscript.
+
+    `context` is the whole sentence with the match, because sentence_evolver rewrites
+    that text. It stays empty for an issue about a paragraph or the whole manuscript.
+    """
     checker: str
     severity: Severity
     line: int
@@ -49,6 +53,38 @@ def sentence_at(line: str, start: int, end: int) -> str:
     begin = max((e for e in ends if e <= start), default=0)
     stop = min((e for e in ends if e > end), default=len(line))
     return line[begin:stop].strip()
+
+
+# Lines that stand alone, and the marks that open a list item or a quote.
+_ALONE = re.compile(r"\s*(?:$|#|\||!\[|\$\$|```|:::|\\(?:begin|end|(?:sub)*section)\b)")
+_MARKS = re.compile(r"(?:\s*(?:>|[-*+]\s|\d+[.)]\s))+")
+
+
+def _ends_sentence(line: str) -> bool:
+    line = line.rstrip() + " "
+    return _SENTENCE_END.search(line, max(len(line) - 2, 0)) is not None
+
+
+def sentence_in(lines: list[str], line_num: int, start: int, end: int) -> str:
+    """Return the sentence around columns start:end of line `line_num` (the first line is 1).
+
+    A sentence that is wrapped over several lines keeps its line breaks, so it can be
+    found and replaced in the source. The mark of a list item or a quote is left out.
+    """
+    first = last = line_num - 1
+    if not _ALONE.match(lines[first]):
+        while (first > 0 and not _MARKS.match(lines[first]) and not _ALONE.match(lines[first - 1])
+               and not _ends_sentence(lines[first - 1])):
+            first -= 1
+        while (last + 1 < len(lines) and not _ends_sentence(lines[last])
+               and not _MARKS.match(lines[last + 1]) and not _ALONE.match(lines[last + 1])):
+            last += 1
+    text = "\n".join(lines[first:last + 1])
+    offset = sum(len(line) + 1 for line in lines[first:line_num - 1])
+    marks = _MARKS.match(text)
+    if marks and marks.end() <= start + offset:
+        text, offset = text[marks.end():], offset - marks.end()
+    return sentence_at(text, start + offset, end + offset)
 
 
 class Checker(Protocol):

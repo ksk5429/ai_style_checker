@@ -347,8 +347,8 @@ class FingerprintChecker:
                     severity=Severity.WARNING,
                     line=line_num,
                     message=f"Paragraph style deviates from your fingerprint "
-                            f"(similarity={sim:.3f}, threshold={self.style_distance_threshold})",
-                    context=para[:100],
+                            f"(similarity={sim:.3f}, threshold={self.style_distance_threshold}). "
+                            f"Starts: '{para[:60]}'",
                     suggestion="This paragraph doesn't match your typical writing style. "
                                "Review for AI-generated content or consider revising to match your voice.",
                 ))
@@ -359,8 +359,8 @@ class FingerprintChecker:
                     severity=Severity.WARNING,
                     line=line_num,
                     message=f"Paragraph semantically distant from your writing centroid "
-                            f"(distance={embed_dist:.3f}, threshold={self.embedding_distance_threshold})",
-                    context=para[:100],
+                            f"(distance={embed_dist:.3f}, threshold={self.embedding_distance_threshold}). "
+                            f"Starts: '{para[:60]}'",
                     suggestion="This paragraph's content/vocabulary is unusual compared to your other work.",
                 ))
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from checkers.base import CheckerResult, Issue, Severity, sentence_at
+from checkers.base import CheckerResult, Issue, Severity, sentence_in
 
 # ── Hedging categories (Hyland 1998 taxonomy) ────────────────────────
 
@@ -97,7 +97,7 @@ class HedgingChecker:
                             line=line_num,
                             message=f"{cat_name}: '{m.group()}'",
                             match=m.group()[:50],
-                            context=sentence_at(line, m.start(), m.end()),
+                            context=sentence_in(lines, line_num, m.start(), m.end()),
                             suggestion="Remove or simplify the hedge. State findings directly.",
                         ))
                     category_counts[cat_name] = category_counts.get(cat_name, 0) + 1
