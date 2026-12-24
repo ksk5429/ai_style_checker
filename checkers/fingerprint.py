@@ -5,7 +5,7 @@ and compares new text against it. Paragraphs far from the author's centroid
 are flagged -- whether AI-written or just written on a bad day.
 
 Uses sentence-transformers for dense embeddings (optional dependency).
-Falls back to TF-IDF if sentence-transformers is not installed.
+Without sentence-transformers, only the 14 style features are compared.
 
 Usage:
     # First, build fingerprint from known papers

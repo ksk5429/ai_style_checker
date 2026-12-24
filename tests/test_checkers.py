@@ -21,7 +21,7 @@ from checkers.passive_voice import PassiveVoiceChecker
 from checkers.structure import StructureChecker
 from checkers.repetition import RepetitionChecker
 from checkers.claims import ClaimChecker
-from checkers.base import Severity
+from checkers.base import Severity, sentence_at
 from report import compute_ai_score
 
 
@@ -231,11 +231,59 @@ def test_composite_score_ai_higher():
     assert human_score["score"] < 30, f"Human score should be < 30, got {human_score['score']}"
 
 
+_LONG_LINE = (
+    "The tripod foundations were tested at three load levels in dense sand over two weeks. "
+    "It is worth noting that the stiffness changed after the first cycles. "
+    "Many researchers have studied this effect. "
+    "The model may potentially explain the trend. Capacity fell by 18%."
+)
+
+
+def test_issue_context_is_the_whole_flagged_sentence():
+    """sentence_evolver rewrites `context`: it must be the sentence with the match, not a cut line."""
+    cases = [
+        (AIPatternChecker(), "It is worth noting that", "It is worth noting that the stiffness changed after the first cycles."),
+        (ClaimChecker(), "Many researchers", "Many researchers have studied this effect."),
+        (HedgingChecker(), "may potentially", "The model may potentially explain the trend."),
+    ]
+    for checker, match, sentence in cases:
+        hits = [i for i in checker.check(_LONG_LINE).issues if i.match.lower() == match.lower()]
+        assert hits, f"{checker.name}: '{match}' not flagged"
+        assert hits[0].context == sentence, f"{checker.name}: context={hits[0].context!r}"
+
+
+def test_abbreviations_do_not_end_a_sentence():
+    """Scientific text is full of "et al. (2024)" and "Fig. 3"."""
+    line = ("The tests are described first. Kim et al. (2024) may potentially explain the trend in Fig. 3 "
+            "and Eq. (4), e.g. Table 2. Capacity fell.")
+    start = line.index("may potentially")
+    assert sentence_at(line, start, start + 15) == (
+        "Kim et al. (2024) may potentially explain the trend in Fig. 3 and Eq. (4), e.g. Table 2.")
+
+
+def test_python_m_from_parent_folder():
+    """README and sentence_evolver: `python -m ai_style_checker` must work from the parent folder."""
+    import subprocess
+    repo = Path(__file__).resolve().parent.parent
+    if repo.name != "ai_style_checker":
+        return  # clone has another folder name; the command cannot apply
+    out = subprocess.run(
+        [sys.executable, "-m", "ai_style_checker", str(repo / "sample" / "human_written.md"),
+         "--format", "json", "--checkers", "burstiness"],
+        cwd=str(repo.parent), capture_output=True, text=True, timeout=60,
+    )
+    assert out.returncode == 0, out.stderr[-500:]
+    assert '"ai_score"' in out.stdout
+
+
 # ── Runner ────────────────────────────────────────────────────────────
 
 def run_all():
     """Simple test runner without pytest dependency."""
     tests = [
+        test_issue_context_is_the_whole_flagged_sentence,
+        test_abbreviations_do_not_end_a_sentence,
+        test_python_m_from_parent_folder,
         test_ai_patterns_detects_ai_text,
         test_ai_patterns_low_on_human,
         test_burstiness_flags_ai,

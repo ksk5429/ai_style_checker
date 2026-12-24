@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from checkers.base import Checker, CheckerResult, Issue, Severity
+from checkers.base import Checker, CheckerResult, Issue, Severity, sentence_at
 
 # ── Pattern banks ────────────────────────────────────────────────────
 # Each tuple: (compiled regex, description, severity)
@@ -148,7 +148,7 @@ class AIPatternChecker:
                         line=line_num,
                         message=desc,
                         match=m.group()[:60],
-                        context=line.strip()[:100],
+                        context=sentence_at(line, m.start(), m.end()),
                     ))
                     pattern_counts[desc] = pattern_counts.get(desc, 0) + 1
 

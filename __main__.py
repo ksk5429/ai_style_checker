@@ -1,5 +1,10 @@
-"""Allow running as `python -m ai_style_checker`."""
-from cli import main
+"""Allow running as `python -m ai_style_checker` from the parent folder."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from cli import main  # noqa: E402
 
 if __name__ == "__main__":
     main()
