@@ -140,6 +140,11 @@ def check_file(
 
 
 def main() -> None:
+    # On Windows, piped output uses the local code page, which may lack characters such as "—".
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
     args = _parse_args()
     files = _resolve_files(args.input, args.glob)
     checkers = _select_checkers(args.checkers)
@@ -191,7 +196,7 @@ def main() -> None:
             if len(files) > 1:
                 out_path = out_path.parent / f"{filepath.stem}_report.md"
             generate_markdown_report(results, ai_score, source, out_path)
-            print(f"Report written to: {out_path}")
+            print(f"Report written to: {out_path}", file=sys.stderr)
 
         # Threshold check for CI
         if args.threshold is not None and ai_score["score"] > args.threshold:

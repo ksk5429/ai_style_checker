@@ -6,6 +6,9 @@ Or:  python tests/test_checkers.py
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -26,6 +29,8 @@ from checkers.repetition import RepetitionChecker
 from checkers.claims import ClaimChecker
 from checkers.base import Severity, blank_frontmatter, sentence_at
 from report import compute_ai_score
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────
@@ -343,6 +348,26 @@ def test_fingerprint_leaves_out_the_whole_header():
         checkers.fingerprint._get_embed_model = original
 
 
+def _run_cli(*args, **env):
+    return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args], capture_output=True,
+                          env={**os.environ, **env}, timeout=60)
+
+
+def test_cli_runs_on_a_legacy_code_page():
+    """The console report holds characters that cp949 and other code pages lack."""
+    result = _run_cli(str(ROOT / "sample/ai_generated.md"), PYTHONIOENCODING="cp949")
+    assert result.returncode == 0, result.stderr.decode("cp949", "replace")
+    assert b"AI Likelihood Score" in result.stdout
+
+
+def test_json_output_stays_valid_with_a_report_file():
+    with tempfile.TemporaryDirectory() as tmp:
+        result = _run_cli(str(ROOT / "sample/human_written.md"),
+                          "--format", "json", "-o", str(Path(tmp) / "report.md"))
+        assert "ai_score" in json.loads(result.stdout)
+        assert (Path(tmp) / "report.md").exists()
+
+
 # ── Runner ────────────────────────────────────────────────────────────
 
 def run_all():
@@ -355,6 +380,8 @@ def run_all():
         test_paragraph_issues_have_no_context,
         test_frontmatter_keeps_line_numbers,
         test_fingerprint_leaves_out_the_whole_header,
+        test_cli_runs_on_a_legacy_code_page,
+        test_json_output_stays_valid_with_a_report_file,
         test_python_m_from_parent_folder,
         test_ai_patterns_detects_ai_text,
         test_ai_patterns_low_on_human,
