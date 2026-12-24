@@ -5,12 +5,15 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -22,3 +25,7 @@ jobs:
         run: |
           python cli.py sample/ai_generated.md --no-strip-frontmatter --format json > /dev/null
           python cli.py sample/human_written.md --no-strip-frontmatter --format json > /dev/null
+      - name: Install the package and run its command
+        run: |
+          pip install .
+          ai-style-checker sample/human_written.md

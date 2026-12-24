@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from checkers.base import CheckerResult, Issue, Severity
+from checkers.base import CheckerResult, Issue, Severity, blank_frontmatter
 
 _WORD_RE = re.compile(r"\b[a-z]{3,}\b")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -37,7 +37,7 @@ _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 # ── Feature extraction (lightweight, no dependencies) ─────────────────
 
 def _extract_style_features(text: str) -> dict[str, float]:
-    """Extract 20+ stylometric features from text.
+    """Extract 14 stylometric features from text.
 
     These features capture writing style without content:
     - Sentence length distribution
@@ -151,11 +151,14 @@ def _compute_centroid(paragraphs: list[str]) -> list[float] | None:
     return centroid
 
 
-def _embedding_distance(paragraph: str, centroid: list[float]) -> float:
-    """Compute cosine distance between a paragraph and the centroid."""
+def _embedding_distance(paragraph: str, centroid: list[float]) -> float | None:
+    """Compute cosine distance between a paragraph and the centroid.
+
+    Returns None when sentence-transformers is not installed, because nothing was measured.
+    """
     model = _get_embed_model()
     if model is None:
-        return 0.0
+        return None
     import numpy as np
     emb = model.encode([paragraph], show_progress_bar=False)[0]
     centroid_arr = np.array(centroid)
@@ -186,12 +189,7 @@ def build_fingerprint(
         if not p.exists():
             continue
 
-        text = p.read_text(encoding="utf-8", errors="replace")
-        # Strip YAML frontmatter
-        if text.startswith("---"):
-            end = text.find("---", 3)
-            if end != -1:
-                text = text[end + 3:]
+        text = blank_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
 
         # Extract paragraphs
         lines = text.split("\n")
@@ -335,9 +333,8 @@ class FingerprintChecker:
             style_sims.append(sim)
 
             # Embedding comparison (if available)
-            embed_dist = 0.0
-            if centroid:
-                embed_dist = _embedding_distance(para, centroid)
+            embed_dist = _embedding_distance(para, centroid) if centroid else None
+            if embed_dist is not None:
                 embed_dists.append(embed_dist)
 
             # Flag if significantly different from fingerprint
@@ -347,20 +344,20 @@ class FingerprintChecker:
                     severity=Severity.WARNING,
                     line=line_num,
                     message=f"Paragraph style deviates from your fingerprint "
-                            f"(similarity={sim:.3f}, threshold={self.style_distance_threshold})",
-                    context=para[:100],
+                            f"(similarity={sim:.3f}, threshold={self.style_distance_threshold}). "
+                            f"Starts: '{para[:60]}'",
                     suggestion="This paragraph doesn't match your typical writing style. "
                                "Review for AI-generated content or consider revising to match your voice.",
                 ))
 
-            if centroid and embed_dist > self.embedding_distance_threshold:
+            if embed_dist is not None and embed_dist > self.embedding_distance_threshold:
                 issues.append(Issue(
                     checker=self.name,
                     severity=Severity.WARNING,
                     line=line_num,
                     message=f"Paragraph semantically distant from your writing centroid "
-                            f"(distance={embed_dist:.3f}, threshold={self.embedding_distance_threshold})",
-                    context=para[:100],
+                            f"(distance={embed_dist:.3f}, threshold={self.embedding_distance_threshold}). "
+                            f"Starts: '{para[:60]}'",
                     suggestion="This paragraph's content/vocabulary is unusual compared to your other work.",
                 ))
 
@@ -380,7 +377,7 @@ class FingerprintChecker:
                 "fingerprint_corpus_size": fingerprint.get("n_paragraphs", 0),
             },
             summary=f"Style sim={mean_sim:.3f}, "
-                    f"embed dist={mean_dist:.3f}, "
+                    f"embed dist={f'{mean_dist:.3f}' if embed_dists else 'n/a'}, "
                     f"{len(issues)} paragraphs flagged "
                     f"(vs {fingerprint.get('n_paragraphs', 0)}-paragraph fingerprint)",
         )

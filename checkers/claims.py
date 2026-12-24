@@ -6,8 +6,8 @@ Detects:
 - Potential hallucinated references
 - Orphan claims (strong assertions without evidence)
 
-This is the lightweight version — no LLM or NLI model required.
-For deep fact-checking, use the optional `--deep` mode with transformers.
+It works on the wording only — no LLM or NLI model is used, and it does not
+check whether a claim is true or a reference exists.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from checkers.base import CheckerResult, Issue, Severity, sentence_at
+from checkers.base import CheckerResult, Issue, Severity, sentence_in
 
 # Quantitative claims that need citations
 _QUANT_CLAIM = re.compile(
@@ -98,7 +98,7 @@ class ClaimChecker:
                             line=line_num,
                             message=f"Quantitative claim without citation: '{m.group()}'",
                             match=m.group()[:50],
-                            context=sentence_at(line, m.start(), m.end()),
+                            context=sentence_in(lines, line_num, m.start(), m.end()),
                             suggestion="Add a citation for this quantitative claim, or clarify it as your own finding.",
                         ))
 
@@ -111,7 +111,7 @@ class ClaimChecker:
                     line=line_num,
                     message=f"Vague attribution: '{m.group()}' — who specifically? Cite them.",
                     match=m.group()[:50],
-                    context=sentence_at(line, m.start(), m.end()),
+                    context=sentence_in(lines, line_num, m.start(), m.end()),
                     suggestion="Replace with specific citation(s). 'Studies have shown' → 'Kim et al. (2024) demonstrated'",
                 ))
 
@@ -127,7 +127,7 @@ class ClaimChecker:
                         line=line_num,
                         message=f"Strong assertion without evidence: '{m.group()}'",
                         match=m.group()[:50],
-                        context=sentence_at(line, m.start(), m.end()),
+                        context=sentence_in(lines, line_num, m.start(), m.end()),
                         suggestion="Soften the claim or add supporting evidence.",
                     ))
 
@@ -141,7 +141,7 @@ class ClaimChecker:
                         line=line_num,
                         message=f"Potentially fabricated reference with future year: {m.group()}",
                         match=m.group()[:50],
-                        context=sentence_at(line, m.start(), m.end()),
+                        context=sentence_in(lines, line_num, m.start(), m.end()),
                         suggestion="Verify this reference exists. Future-dated citations are a hallucination signal.",
                     ))
 

@@ -6,12 +6,18 @@ Or:  python tests/test_checkers.py
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import checkers.fingerprint
 from checkers.ai_patterns import AIPatternChecker
 from checkers.burstiness import BurstinessChecker
 from checkers.vocabulary import VocabularyChecker
@@ -21,8 +27,10 @@ from checkers.passive_voice import PassiveVoiceChecker
 from checkers.structure import StructureChecker
 from checkers.repetition import RepetitionChecker
 from checkers.claims import ClaimChecker
-from checkers.base import Severity, sentence_at
+from checkers.base import Severity, blank_frontmatter, sentence_at
 from report import compute_ai_score
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────
@@ -261,6 +269,46 @@ def test_abbreviations_do_not_end_a_sentence():
         "Kim et al. (2024) may potentially explain the trend in Fig. 3 and Eq. (4), e.g. Table 2.")
 
 
+def test_context_of_a_wrapped_sentence():
+    """Many Markdown files are wrapped at 80 columns: the sentence goes on in the next line."""
+    text = AI_TEXT + (
+        "\n## Results\n"
+        "Settlement grew, see Fig. 3 and Kim et al. (2024). The rest is\nnoise. It is worth noting that\n"
+        "X holds. Nothing else.\n"
+        "- It is important to note that a list\n  item can wrap. Notably, it ends.\n"
+        "> 1. Moreover, a quote can hold a list.\n"
+        "| never | 18% |\n"
+    )
+    issues = [i for checker in (AIPatternChecker(), HedgingChecker(), ClaimChecker())
+              for i in checker.check(text).issues if i.line > 0]
+    assert len(issues) > 30
+    for i in issues:
+        assert i.match in i.context, f"{i.match!r} not in {i.context!r}"
+        assert i.context in text, f"not a part of the source: {i.context!r}"
+    contexts = {i.context for i in issues}
+    for sentence in ("It is worth noting that\nX holds.", "Notably, it ends.", "| never | 18% |",
+                     "It is important to note that a list\n  item can wrap.",
+                     "Moreover, a quote can hold a list."):
+        assert sentence in contexts, sentence
+
+
+def test_long_text_without_blank_lines():
+    """The time must not grow with the square of the length: publishing_engine waits for 30 seconds."""
+    text = "Furthermore, studies have shown that it could potentially hold.\n" * 1000
+    start = time.perf_counter()
+    assert len(AIPatternChecker().check(text).issues) >= 1000
+    assert time.perf_counter() - start < 10
+
+
+def test_paragraph_issues_have_no_context():
+    """A paragraph is not a sentence to rewrite; its first words are in the message."""
+    issues = StructureChecker().check("This is one short sentence. " * 12).issues
+    hits = [i for i in issues if "Very long paragraph" in i.message]
+    assert len(hits) == 1
+    assert hits[0].context == ""
+    assert "This is one short sentence." in hits[0].message
+
+
 def test_python_m_from_parent_folder():
     """README and sentence_evolver: `python -m ai_style_checker` must work from the parent folder."""
     import subprocess
@@ -276,6 +324,63 @@ def test_python_m_from_parent_folder():
     assert '"ai_score"' in out.stdout
 
 
+def test_frontmatter_keeps_line_numbers():
+    text = '---\ntitle: "A --- B"\nauthor: X\n---\n\nIt is worth noting that this is line 6.\n'
+    body = blank_frontmatter(text)
+    assert "title" not in body and "author" not in body
+    issue = AIPatternChecker().check(body).issues[0]
+    assert text.split("\n")[issue.line - 1].startswith(issue.match)
+    assert blank_frontmatter("No header.\n---\nText") == "No header.\n---\nText"
+
+
+def test_fingerprint_leaves_out_the_whole_header():
+    """The rest of a header behind a "---" in the title is not a paragraph of the author."""
+    paragraph = "Every paragraph of this text has more than twenty words. " * 3
+    original = checkers.fingerprint._get_embed_model
+    checkers.fingerprint._get_embed_model = lambda: None
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manuscript.qmd"
+            path.write_text(f'---\ntitle: "A --- B"\nabstract: {paragraph}\n---\n\n{paragraph}\n',
+                            encoding="utf-8")
+            assert checkers.fingerprint.build_fingerprint([path])["n_paragraphs"] == 1
+    finally:
+        checkers.fingerprint._get_embed_model = original
+
+
+def test_fingerprint_reports_no_distance_without_embeddings():
+    original = checkers.fingerprint._get_embed_model
+    checkers.fingerprint._get_embed_model = lambda: None
+    try:
+        result = checkers.fingerprint.FingerprintChecker(
+            fingerprint_path=str(ROOT / "fingerprint.json")).check(HUMAN_TEXT)
+    finally:
+        checkers.fingerprint._get_embed_model = original
+    assert result.metrics["mean_style_similarity"] > 0
+    assert result.metrics["mean_embedding_distance"] is None
+    assert "embed dist=n/a" in result.summary
+
+
+def _run_cli(*args, **env):
+    return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args], capture_output=True,
+                          env={**os.environ, **env}, timeout=60)
+
+
+def test_cli_runs_on_a_legacy_code_page():
+    """The console report holds characters that cp949 and other code pages lack."""
+    result = _run_cli(str(ROOT / "sample/ai_generated.md"), PYTHONIOENCODING="cp949")
+    assert result.returncode == 0, result.stderr.decode("cp949", "replace")
+    assert b"AI Likelihood Score" in result.stdout
+
+
+def test_json_output_stays_valid_with_a_report_file():
+    with tempfile.TemporaryDirectory() as tmp:
+        result = _run_cli(str(ROOT / "sample/human_written.md"),
+                          "--format", "json", "-o", str(Path(tmp) / "report.md"))
+        assert "ai_score" in json.loads(result.stdout)
+        assert (Path(tmp) / "report.md").exists()
+
+
 # ── Runner ────────────────────────────────────────────────────────────
 
 def run_all():
@@ -283,6 +388,14 @@ def run_all():
     tests = [
         test_issue_context_is_the_whole_flagged_sentence,
         test_abbreviations_do_not_end_a_sentence,
+        test_context_of_a_wrapped_sentence,
+        test_long_text_without_blank_lines,
+        test_paragraph_issues_have_no_context,
+        test_frontmatter_keeps_line_numbers,
+        test_fingerprint_leaves_out_the_whole_header,
+        test_fingerprint_reports_no_distance_without_embeddings,
+        test_cli_runs_on_a_legacy_code_page,
+        test_json_output_stays_valid_with_a_report_file,
         test_python_m_from_parent_folder,
         test_ai_patterns_detects_ai_text,
         test_ai_patterns_low_on_human,

@@ -1,7 +1,7 @@
 # AI Style Checker
 
-> **Status, 25 December 2026:** paused since April 2026; the tool runs as described. Today the 17 tests pass, `python cli.py` and `python -m ai_style_checker` work, and the two samples score 78.8 (AI sample) and 15.6 (human sample). The score is a rule-based style score, not proof of who or what wrote a text.
-> Checked by an AI agent on Windows with Python 3.11, 3.12, 3.13 and 3.14; not checked by a person.
+> **Status, 25 December 2026:** paused since April 2026; the tool runs as described. Today the 25 tests pass, `python cli.py` and `python -m ai_style_checker` work, and the two samples score 78.8 (AI sample) and 15.6 (human sample). The score is a rule-based style score, not proof of who or what wrote a text.
+> Checked by an AI agent on Windows with Python 3.10 to 3.15; not checked by a person. Not run: the embedding part of the fingerprint, which needs `sentence-transformers`.
 
 Detect AI-generated writing patterns in academic manuscripts. 12 modular checkers including statistical analysis, personal writing fingerprinting, and sentence-opener diversity scoring.
 
@@ -27,6 +27,10 @@ The points come from `compute_ai_score()` in `report.py`; the total is capped at
 ## Quick Start
 
 ```bash
+# Get the code. Python 3.10+ is enough, nothing has to be installed.
+git clone https://github.com/ksk5429/ai_style_checker
+cd ai_style_checker
+
 # Check a manuscript
 python cli.py manuscript.qmd
 
@@ -46,12 +50,16 @@ python cli.py manuscript.qmd --threshold 30
 python cli.py manuscript.qmd --checkers ai_patterns,sentence_openers,burstiness
 ```
 
+`pip install .` adds the same tool as the command `ai-style-checker`.
+
+In the JSON output, `context` is the sentence that holds the flagged phrase, as written in the source; `sentence_evolver` rewrites it. Simple rules for English find its start and end, so an initial such as "J. B. Hansen" can cut it short. Phrases are searched line by line, and one that is broken over two lines is not found: 4 of 73 hits were missing in a copy of the AI sample wrapped at 80 columns (same score).
+
 ## Personal Writing Fingerprint
 
 Build a stylometric fingerprint from your published papers, then check new manuscripts against it:
 
 ```bash
-# Build fingerprint from your known papers (one-time)
+# Build fingerprint from your known papers (one-time); each folder holds a manuscript.qmd
 python -m checkers.fingerprint --build \
     --corpus-dir papers/paper1 papers/paper2 papers/paper3 \
     --output fingerprint.json
@@ -60,7 +68,7 @@ python -m checkers.fingerprint --build \
 python cli.py new_manuscript.qmd
 ```
 
-The fingerprint uses 14 stylometric features + sentence-transformers embedding centroid (384-dimensional). Paragraphs that deviate from your personal style are flagged -- whether AI-written or just inconsistent. Without `sentence-transformers` only the 14 features are compared.
+The fingerprint uses 14 stylometric features + sentence-transformers embedding centroid (384-dimensional). Paragraphs that deviate from your personal style are flagged -- whether AI-written or just inconsistent. Without `sentence-transformers` only the 14 features are compared, and the report shows `embed dist=n/a`.
 
 The `fingerprint.json` in this repository was built from the author's own papers (4 files, 389 paragraphs), so by default every text is compared with the author's style. The fingerprint adds no points to the score. On 25 December 2026 both samples matched it closely (style similarity 0.99 for the AI sample, 0.98 for the human sample), so it did not tell them apart.
 
@@ -76,7 +84,7 @@ Composite score (0-100) combining weighted signals from 10 of the 12 checkers (f
 | 60-80 | Strong AI signals detected |
 | 80-100 | Very likely AI-generated |
 
-**What the score can and cannot show.** It counts style patterns with fixed rules and thresholds: filler phrases, uniform sentence lengths, uniform paragraphs, vague attributions and so on. A high score means the text has many of these patterns and deserves a careful human read. It is not proof that a text was written by an AI, and a low score is not proof that a person wrote it: careful human writers can score high, and edited AI text can score low. The thresholds were set by hand and have not been calibrated on a labelled corpus.
+**What the score can and cannot show.** It counts style patterns with fixed rules and thresholds: filler phrases, uniform sentence lengths, uniform paragraphs, vague attributions and so on. A high score means the text has many of these patterns and deserves a careful human read. It is not proof that a text was written by an AI, and a low score is not proof that a person wrote it: careful human writers can score high, and edited AI text can score low. The thresholds were set by hand and have not been calibrated on a labelled corpus. All rules are for English: a text in another language gets a score, too, but it means nothing (60 Korean sentences scored 5.0).
 
 ## Samples, measured 25 December 2026
 
@@ -101,7 +109,7 @@ ai_style_checker/
 │   ├── sentence_openers.py     # Word-list opener classification + Shannon entropy
 │   ├── entropy.py              # Paragraph-level information density variance
 │   ├── fingerprint.py          # Personal writing style comparison
-│   ├── ai_patterns.py          # 15+ regex pattern banks (capped density)
+│   ├── ai_patterns.py          # 13 regex pattern banks (capped density)
 │   ├── burstiness.py           # Sentence-length CV analysis
 │   ├── vocabulary.py           # TTR, hapax ratio, section uniformity
 │   ├── readability.py          # Flesch, Kincaid, Fog, Coleman-Liau
@@ -111,7 +119,7 @@ ai_style_checker/
 │   ├── repetition.py           # N-gram repetition, intro/conclusion similarity
 │   └── claims.py               # Unsupported claims, vague attributions
 ├── tests/
-│   └── test_checkers.py        # 17 tests
+│   └── test_checkers.py        # 25 tests
 ├── sample/
 │   ├── ai_generated.md         # AI-style sample (scored 78.8 on 25 Dec 2026)
 │   └── human_written.md        # Human-style sample (scored 15.6 on 25 Dec 2026)

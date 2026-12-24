@@ -103,8 +103,8 @@ class StructureChecker:
                 if len(sents) > 10:
                     issues.append(Issue(
                         checker=self.name, severity=Severity.WARNING, line=line_num,
-                        message=f"Very long paragraph ({len(sents)} sentences). Consider splitting.",
-                        context=para[:80],
+                        message=f"Very long paragraph ({len(sents)} sentences). Consider splitting. "
+                                f"Starts: '{para[:60]}'",
                     ))
             elif len(sents) < self.paragraph_sentence_range[0] and len(para.split()) > 10:
                 short_paras += 1
