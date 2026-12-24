@@ -14,7 +14,7 @@
 ### Changed
 - Without `sentence-transformers` the fingerprint reports `n/a` (JSON: `null`) as embedding distance, not 0.000
 - Removed the `nlp` extra, which nothing used; the `deep` extra now lists only `sentence-transformers`
-- CI: actions/checkout@v7, actions/setup-python@v7, Python 3.11 to 3.14
+- CI: actions/checkout@v7, actions/setup-python@v7, Python 3.10 to 3.15, installs the package, read-only permissions
 - README: status block, today's sample scores, what the score can and cannot show; unverifiable seven-manuscript table removed
 - 25 tests
 
