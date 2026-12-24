@@ -124,7 +124,7 @@ def check_file(
     strip_frontmatter: bool = True,
 ) -> tuple[list[CheckerResult], dict]:
     """Run all checkers on a single file. Return results and AI score."""
-    text = filepath.read_text(encoding="utf-8", errors="replace")
+    text = filepath.read_text(encoding="utf-8-sig", errors="replace")
     if strip_frontmatter and filepath.suffix in (".qmd", ".md"):
         text = blank_frontmatter(text)
 

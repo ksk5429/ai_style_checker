@@ -28,6 +28,7 @@ from checkers.structure import StructureChecker
 from checkers.repetition import RepetitionChecker
 from checkers.claims import ClaimChecker
 from checkers.base import Severity, blank_frontmatter, sentence_at
+from cli import check_file
 from report import compute_ai_score
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -348,6 +349,16 @@ def test_fingerprint_leaves_out_the_whole_header():
         checkers.fingerprint._get_embed_model = original
 
 
+def test_header_after_a_byte_order_mark():
+    """Windows editors can begin a file with this mark. The header is not text then, either."""
+    header = '---\ntitle: "It is worth noting that piles move"\n---\n\n'
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "manuscript.qmd"
+        path.write_text(header + "We measured the scour depth in sand.\n", encoding="utf-8-sig")
+        results, _ = check_file(path, [AIPatternChecker()])
+    assert not results[0].issues
+
+
 def test_fingerprint_reports_no_distance_without_embeddings():
     original = checkers.fingerprint._get_embed_model
     checkers.fingerprint._get_embed_model = lambda: None
@@ -393,6 +404,7 @@ def run_all():
         test_paragraph_issues_have_no_context,
         test_frontmatter_keeps_line_numbers,
         test_fingerprint_leaves_out_the_whole_header,
+        test_header_after_a_byte_order_mark,
         test_fingerprint_reports_no_distance_without_embeddings,
         test_cli_runs_on_a_legacy_code_page,
         test_json_output_stays_valid_with_a_report_file,
