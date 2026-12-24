@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from checkers.base import CheckerResult, Issue, Severity
+from checkers.base import CheckerResult, Issue, Severity, blank_frontmatter
 
 _WORD_RE = re.compile(r"\b[a-z]{3,}\b")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -186,12 +186,7 @@ def build_fingerprint(
         if not p.exists():
             continue
 
-        text = p.read_text(encoding="utf-8", errors="replace")
-        # Strip YAML frontmatter
-        if text.startswith("---"):
-            end = text.find("---", 3)
-            if end != -1:
-                text = text[end + 3:]
+        text = blank_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
 
         # Extract paragraphs
         lines = text.split("\n")

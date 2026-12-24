@@ -41,6 +41,18 @@ class CheckerResult:
     summary: str = ""
 
 
+# From a "---" on the first line to the next line that is only "---" or "...".
+_FRONTMATTER = re.compile(r"---[ \t]*\n(?:.*\n)*?(?:---|\.\.\.)[ \t]*(?:\n|$)")
+
+
+def blank_frontmatter(text: str) -> str:
+    """Blank out YAML frontmatter; its line breaks stay, so line numbers match the file."""
+    header = _FRONTMATTER.match(text)
+    if not header:
+        return text
+    return "\n" * header.group().count("\n") + text[header.end():]
+
+
 # The end of a sentence: a mark and a blank, but not after "et al.", "Fig.", "e.g." and the like.
 _SENTENCE_END = re.compile(
     r"(?<!\bal)(?<!\bFig)(?<!\bFigs)(?<!\bEq)(?<!\bEqs)(?<!\bRef)(?<!\bRefs)(?<!\bSec)(?<!\bNo)"

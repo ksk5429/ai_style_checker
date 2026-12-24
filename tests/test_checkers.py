@@ -7,12 +7,14 @@ Or:  python tests/test_checkers.py
 from __future__ import annotations
 
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import checkers.fingerprint
 from checkers.ai_patterns import AIPatternChecker
 from checkers.burstiness import BurstinessChecker
 from checkers.vocabulary import VocabularyChecker
@@ -22,7 +24,7 @@ from checkers.passive_voice import PassiveVoiceChecker
 from checkers.structure import StructureChecker
 from checkers.repetition import RepetitionChecker
 from checkers.claims import ClaimChecker
-from checkers.base import Severity, sentence_at
+from checkers.base import Severity, blank_frontmatter, sentence_at
 from report import compute_ai_score
 
 
@@ -317,6 +319,30 @@ def test_python_m_from_parent_folder():
     assert '"ai_score"' in out.stdout
 
 
+def test_frontmatter_keeps_line_numbers():
+    text = '---\ntitle: "A --- B"\nauthor: X\n---\n\nIt is worth noting that this is line 6.\n'
+    body = blank_frontmatter(text)
+    assert "title" not in body and "author" not in body
+    issue = AIPatternChecker().check(body).issues[0]
+    assert text.split("\n")[issue.line - 1].startswith(issue.match)
+    assert blank_frontmatter("No header.\n---\nText") == "No header.\n---\nText"
+
+
+def test_fingerprint_leaves_out_the_whole_header():
+    """The rest of a header behind a "---" in the title is not a paragraph of the author."""
+    paragraph = "Every paragraph of this text has more than twenty words. " * 3
+    original = checkers.fingerprint._get_embed_model
+    checkers.fingerprint._get_embed_model = lambda: None
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manuscript.qmd"
+            path.write_text(f'---\ntitle: "A --- B"\nabstract: {paragraph}\n---\n\n{paragraph}\n',
+                            encoding="utf-8")
+            assert checkers.fingerprint.build_fingerprint([path])["n_paragraphs"] == 1
+    finally:
+        checkers.fingerprint._get_embed_model = original
+
+
 # ── Runner ────────────────────────────────────────────────────────────
 
 def run_all():
@@ -327,6 +353,8 @@ def run_all():
         test_context_of_a_wrapped_sentence,
         test_long_text_without_blank_lines,
         test_paragraph_issues_have_no_context,
+        test_frontmatter_keeps_line_numbers,
+        test_fingerprint_leaves_out_the_whole_header,
         test_python_m_from_parent_folder,
         test_ai_patterns_detects_ai_text,
         test_ai_patterns_low_on_human,

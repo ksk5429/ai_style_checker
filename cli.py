@@ -28,17 +28,8 @@ import sys
 from pathlib import Path
 
 from checkers import ALL_CHECKERS
-from checkers.base import CheckerResult
+from checkers.base import CheckerResult, blank_frontmatter
 from report import compute_ai_score, generate_markdown_report, print_console_summary
-
-
-def _strip_yaml_frontmatter(text: str) -> str:
-    """Remove YAML frontmatter from .qmd/.md files."""
-    if text.startswith("---"):
-        end = text.find("---", 3)
-        if end != -1:
-            return text[end + 3:].lstrip("\n")
-    return text
 
 
 def _parse_args() -> argparse.Namespace:
@@ -135,7 +126,7 @@ def check_file(
     """Run all checkers on a single file. Return results and AI score."""
     text = filepath.read_text(encoding="utf-8", errors="replace")
     if strip_frontmatter and filepath.suffix in (".qmd", ".md"):
-        text = _strip_yaml_frontmatter(text)
+        text = blank_frontmatter(text)
 
     lines = text.split("\n")
     results: list[CheckerResult] = []
