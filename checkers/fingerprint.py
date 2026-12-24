@@ -189,7 +189,7 @@ def build_fingerprint(
         if not p.exists():
             continue
 
-        text = blank_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
+        text = blank_frontmatter(p.read_text(encoding="utf-8-sig", errors="replace"))
 
         # Extract paragraphs
         lines = text.split("\n")

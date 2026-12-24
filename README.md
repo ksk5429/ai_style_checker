@@ -1,6 +1,6 @@
 # AI Style Checker
 
-> **Status, 25 December 2026:** paused since April 2026; the tool runs as described. Today the 25 tests pass, `python cli.py` and `python -m ai_style_checker` work, and the two samples score 78.8 (AI sample) and 15.6 (human sample). The score is a rule-based style score, not proof of who or what wrote a text.
+> **Status, 25 December 2026:** paused since April 2026; the tool runs as described. Today the 26 tests pass, `python cli.py` and `python -m ai_style_checker` work, and the two samples score 78.8 (AI sample) and 15.6 (human sample). The score is a rule-based style score, not proof of who or what wrote a text.
 > Checked by an AI agent on Windows with Python 3.10 to 3.15; not checked by a person. Not run: the embedding part of the fingerprint, which needs `sentence-transformers`.
 
 Detect AI-generated writing patterns in academic manuscripts. 12 modular checkers including statistical analysis, personal writing fingerprinting, and sentence-opener diversity scoring.
@@ -119,7 +119,7 @@ ai_style_checker/
 │   ├── repetition.py           # N-gram repetition, intro/conclusion similarity
 │   └── claims.py               # Unsupported claims, vague attributions
 ├── tests/
-│   └── test_checkers.py        # 25 tests
+│   └── test_checkers.py        # 26 tests
 ├── sample/
 │   ├── ai_generated.md         # AI-style sample (scored 78.8 on 25 Dec 2026)
 │   └── human_written.md        # Human-style sample (scored 15.6 on 25 Dec 2026)
