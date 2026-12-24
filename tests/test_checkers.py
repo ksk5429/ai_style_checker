@@ -348,6 +348,19 @@ def test_fingerprint_leaves_out_the_whole_header():
         checkers.fingerprint._get_embed_model = original
 
 
+def test_fingerprint_reports_no_distance_without_embeddings():
+    original = checkers.fingerprint._get_embed_model
+    checkers.fingerprint._get_embed_model = lambda: None
+    try:
+        result = checkers.fingerprint.FingerprintChecker(
+            fingerprint_path=str(ROOT / "fingerprint.json")).check(HUMAN_TEXT)
+    finally:
+        checkers.fingerprint._get_embed_model = original
+    assert result.metrics["mean_style_similarity"] > 0
+    assert result.metrics["mean_embedding_distance"] is None
+    assert "embed dist=n/a" in result.summary
+
+
 def _run_cli(*args, **env):
     return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args], capture_output=True,
                           env={**os.environ, **env}, timeout=60)
@@ -380,6 +393,7 @@ def run_all():
         test_paragraph_issues_have_no_context,
         test_frontmatter_keeps_line_numbers,
         test_fingerprint_leaves_out_the_whole_header,
+        test_fingerprint_reports_no_distance_without_embeddings,
         test_cli_runs_on_a_legacy_code_page,
         test_json_output_stays_valid_with_a_report_file,
         test_python_m_from_parent_folder,

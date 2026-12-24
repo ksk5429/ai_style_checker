@@ -6,8 +6,8 @@ Detects:
 - Potential hallucinated references
 - Orphan claims (strong assertions without evidence)
 
-This is the lightweight version — no LLM or NLI model required.
-For deep fact-checking, use the optional `--deep` mode with transformers.
+It works on the wording only — no LLM or NLI model is used, and it does not
+check whether a claim is true or a reference exists.
 """
 
 from __future__ import annotations

@@ -37,7 +37,7 @@ _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 # ── Feature extraction (lightweight, no dependencies) ─────────────────
 
 def _extract_style_features(text: str) -> dict[str, float]:
-    """Extract 20+ stylometric features from text.
+    """Extract 14 stylometric features from text.
 
     These features capture writing style without content:
     - Sentence length distribution
@@ -151,11 +151,14 @@ def _compute_centroid(paragraphs: list[str]) -> list[float] | None:
     return centroid
 
 
-def _embedding_distance(paragraph: str, centroid: list[float]) -> float:
-    """Compute cosine distance between a paragraph and the centroid."""
+def _embedding_distance(paragraph: str, centroid: list[float]) -> float | None:
+    """Compute cosine distance between a paragraph and the centroid.
+
+    Returns None when sentence-transformers is not installed, because nothing was measured.
+    """
     model = _get_embed_model()
     if model is None:
-        return 0.0
+        return None
     import numpy as np
     emb = model.encode([paragraph], show_progress_bar=False)[0]
     centroid_arr = np.array(centroid)
@@ -330,9 +333,8 @@ class FingerprintChecker:
             style_sims.append(sim)
 
             # Embedding comparison (if available)
-            embed_dist = 0.0
-            if centroid:
-                embed_dist = _embedding_distance(para, centroid)
+            embed_dist = _embedding_distance(para, centroid) if centroid else None
+            if embed_dist is not None:
                 embed_dists.append(embed_dist)
 
             # Flag if significantly different from fingerprint
@@ -348,7 +350,7 @@ class FingerprintChecker:
                                "Review for AI-generated content or consider revising to match your voice.",
                 ))
 
-            if centroid and embed_dist > self.embedding_distance_threshold:
+            if embed_dist is not None and embed_dist > self.embedding_distance_threshold:
                 issues.append(Issue(
                     checker=self.name,
                     severity=Severity.WARNING,
@@ -375,7 +377,7 @@ class FingerprintChecker:
                 "fingerprint_corpus_size": fingerprint.get("n_paragraphs", 0),
             },
             summary=f"Style sim={mean_sim:.3f}, "
-                    f"embed dist={mean_dist:.3f}, "
+                    f"embed dist={f'{mean_dist:.3f}' if embed_dists else 'n/a'}, "
                     f"{len(issues)} paragraphs flagged "
                     f"(vs {fingerprint.get('n_paragraphs', 0)}-paragraph fingerprint)",
         )
