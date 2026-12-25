@@ -1,7 +1,7 @@
 # AI Style Checker
 
 > **Status, 25 December 2026:** paused since April 2026; the tool runs as described. Today the 26 tests pass, `python cli.py` and `python -m ai_style_checker` work, and the two samples score 78.8 (AI sample) and 15.6 (human sample). The score is a rule-based style score, not proof of who or what wrote a text.
-> Checked by an AI agent on Windows with Python 3.10 to 3.15; not checked by a person. Not run: the embedding part of the fingerprint, which needs `sentence-transformers`.
+> Checked by an AI agent on Windows with Python 3.10 to 3.15; not checked by a person. The embedding part of the fingerprint ran on one PC (Python 3.12, `sentence-transformers` 5.4.0).
 
 Detect AI-generated writing patterns in academic manuscripts. 12 modular checkers including statistical analysis, personal writing fingerprinting, and sentence-opener diversity scoring.
 
@@ -71,6 +71,8 @@ python cli.py new_manuscript.qmd
 The fingerprint uses 14 stylometric features + sentence-transformers embedding centroid (384-dimensional). Paragraphs that deviate from your personal style are flagged -- whether AI-written or just inconsistent. Without `sentence-transformers` only the 14 features are compared, and the report shows `embed dist=n/a`.
 
 The `fingerprint.json` in this repository was built from the author's own papers (4 files, 389 paragraphs), so by default every text is compared with the author's style. The fingerprint adds no points to the score. On 25 December 2026 both samples matched it closely (style similarity 0.99 for the AI sample, 0.98 for the human sample), so it did not tell them apart.
+
+With `sentence-transformers` the mean embedding distance was 0.52 for the human sample and 0.98 for the AI sample. That is no proof of style either: the human sample is about foundations, like the author's papers, and the AI sample is about business, so the distance shows the subject. It flagged 14 and 15 of the 15 paragraphs. Loading the model makes every run about 45 seconds longer.
 
 ## AI Likelihood Score
 

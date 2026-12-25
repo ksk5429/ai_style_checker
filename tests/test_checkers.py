@@ -319,7 +319,7 @@ def test_python_m_from_parent_folder():
     out = subprocess.run(
         [sys.executable, "-m", "ai_style_checker", str(repo / "sample" / "human_written.md"),
          "--format", "json", "--checkers", "burstiness"],
-        cwd=str(repo.parent), capture_output=True, text=True, timeout=60,
+        cwd=str(repo.parent), capture_output=True, text=True, timeout=300,
     )
     assert out.returncode == 0, out.stderr[-500:]
     assert '"ai_score"' in out.stdout
@@ -374,7 +374,8 @@ def test_fingerprint_reports_no_distance_without_embeddings():
 
 def _run_cli(*args, **env):
     return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args], capture_output=True,
-                          env={**os.environ, **env}, timeout=60)
+                          env={**os.environ, **env},
+                          timeout=300)  # sentence-transformers, if installed, loads for a minute
 
 
 def test_cli_runs_on_a_legacy_code_page():
