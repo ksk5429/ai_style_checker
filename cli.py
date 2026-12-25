@@ -194,7 +194,9 @@ def main() -> None:
         if args.output:
             out_path = Path(args.output)
             if len(files) > 1:
-                out_path = out_path.parent / f"{filepath.stem}_report.md"
+                # with the folders below the input: papers/paper1/manuscript.qmd -> paper1_manuscript
+                name = "_".join(filepath.relative_to(args.input).with_suffix("").parts)
+                out_path = out_path.parent / f"{name}_report.md"
             generate_markdown_report(results, ai_score, source, out_path)
             print(f"Report written to: {out_path}", file=sys.stderr)
 

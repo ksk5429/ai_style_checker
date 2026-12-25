@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -393,6 +394,17 @@ def test_json_output_stays_valid_with_a_report_file():
         assert (Path(tmp) / "report.md").exists()
 
 
+def test_each_file_of_a_folder_gets_its_own_report():
+    """Papers often have one folder each, with the same file name in all of them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("paper1", "paper2"):
+            (Path(tmp) / "papers" / name).mkdir(parents=True)
+            shutil.copy(ROOT / "sample/human_written.md", Path(tmp) / "papers" / name / "manuscript.md")
+        _run_cli(str(Path(tmp) / "papers"), "--glob", "*.md", "-o", str(Path(tmp) / "report.md"))
+        reports = sorted(p.name for p in Path(tmp).glob("*_report.md"))
+        assert reports == ["paper1_manuscript_report.md", "paper2_manuscript_report.md"]
+
+
 # ── Runner ────────────────────────────────────────────────────────────
 
 def run_all():
@@ -409,6 +421,7 @@ def run_all():
         test_fingerprint_reports_no_distance_without_embeddings,
         test_cli_runs_on_a_legacy_code_page,
         test_json_output_stays_valid_with_a_report_file,
+        test_each_file_of_a_folder_gets_its_own_report,
         test_python_m_from_parent_folder,
         test_ai_patterns_detects_ai_text,
         test_ai_patterns_low_on_human,
